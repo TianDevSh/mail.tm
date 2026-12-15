@@ -1,0 +1,6 @@
+{
+  "name": "KilatPos — Kotak Masuk Sementara",
+  "description": "Aplikasi web temporary email mobile-first berbahasa Indonesia yang terintegrasi dengan Mail.tm API dan pembaruan realtime Mercure SSE.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}
