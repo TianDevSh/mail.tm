@@ -123,6 +123,68 @@ export type TranslationKeys = {
   messageNotFound: string;
   accountDeletedNotice: string;
   domainUnavailable: string;
+  viewLandingPage: string;
+  landing: {
+    navHow: string;
+    navSecurity: string;
+    navLimits: string;
+    navStart: string;
+    kicker: string;
+    headline: string;
+    subheadline: string;
+    ctaPrimary: string;
+    ctaDemo: string;
+    ctaOpenApp: string;
+    ctaShort: string;
+    scrollHint: string;
+    previewLabel: string;
+    storyKicker: string;
+    storyHeading: string;
+    storySubheading: string;
+    steps: Array<{
+      index: string;
+      title: string;
+      body: string;
+      detail: string;
+    }>;
+    sceneCreateShuffle: string;
+    sceneCreateDomain: string;
+    sceneCreateReady: string;
+    sceneReceiveChannel: string;
+    sceneReceiveIncoming: string;
+    sceneReceiveFallback: string;
+    sceneReceiveCountLabel: string;
+    sceneShieldHeading: string;
+    sceneShieldScript: string;
+    sceneShieldPixelBlocked: string;
+    sceneShieldPixelAllowed: string;
+    sceneShieldLink: string;
+    sceneShieldToggle: string;
+    sceneCleanHeading: string;
+    sceneCleanLocal: string;
+    sceneCleanPermanent: string;
+    sceneCleanQuota: string;
+    bentoKicker: string;
+    bentoHeading: string;
+    bentoSandboxTitle: string;
+    bentoSandboxBody: string;
+    bentoSandboxItems: string[];
+    bentoRateValue: string;
+    bentoRateTitle: string;
+    bentoRateBody: string;
+    bentoSyncTitle: string;
+    bentoSyncBody: string;
+    bentoReaderTitle: string;
+    bentoReaderBody: string;
+    limitsKicker: string;
+    limitsHeading: string;
+    limitsDoTitle: string;
+    limitsDoItems: string[];
+    limitsDontTitle: string;
+    limitsDontItems: string[];
+    finalHeading: string;
+    finalSubheading: string;
+  };
 };
 
 export const translations: Record<Language, TranslationKeys> = {
@@ -259,6 +321,109 @@ export const translations: Record<Language, TranslationKeys> = {
     messageNotFound: 'Pesan tidak ditemukan. Inbox akan diperbarui.',
     accountDeletedNotice: 'Mailbox ini sudah dihapus dan tidak dapat dipulihkan.',
     domainUnavailable: 'Domain ini tidak tersedia. Pilih domain lain yang aktif.',
+    viewLandingPage: 'Halaman Pengenalan',
+    landing: {
+      navHow: 'Cara Kerja',
+      navSecurity: 'Keamanan',
+      navLimits: 'Batasan',
+      navStart: 'Mulai',
+      kicker: 'Kotak masuk sementara · Didukung Mail.tm',
+      headline: 'Alamat email sementara yang siap dalam hitungan detik.',
+      subheadline:
+        'Terima email tanpa mengekspos alamat utama Anda. Terhubung ke domain aktif Mail.tm dengan pembaruan realtime dan pembaca HTML terisolasi.',
+      ctaPrimary: 'Buat Email Baru',
+      ctaDemo: 'Lihat Demo Inbox',
+      ctaOpenApp: 'Buka Aplikasi',
+      ctaShort: 'Buat Email',
+      scrollHint: 'Gulir untuk mengikuti alurnya',
+      previewLabel: 'Pratinjau antarmuka KilatPos',
+      storyKicker: 'Alur Penggunaan',
+      storyHeading: 'Dari buat hingga bersih kembali, dalam empat langkah.',
+      storySubheading:
+        'Setiap bagian dirancang untuk menerima pesan dengan cepat lalu menutup sesi tanpa meninggalkan jejak lokal.',
+      steps: [
+        {
+          index: '01',
+          title: 'Buat alamat dari domain aktif',
+          body: 'Pilih nama pengguna sendiri atau acak otomatis. KilatPos memuat daftar domain publik yang sedang aktif langsung dari Mail.tm tanpa formulir panjang.',
+          detail: 'Kata sandi acak dibuat lokal di browser Anda.',
+        },
+        {
+          index: '02',
+          title: 'Terima pesan secara realtime',
+          body: 'Begitu email tiba, jalur Mercure SSE mendorong pembaruan otomatis ke kotak masuk Anda. Jika koneksi sempat terputus, sinkronisasi berkala mengambil alih.',
+          detail: 'Dilengkapi antrean permintaan yang mematuhi batas 8 QPS.',
+        },
+        {
+          index: '03',
+          title: 'Baca dengan lapisan isolasi',
+          body: 'Isi HTML dimuat di dalam iframe sandbox ketat. Skrip dan formulir dihapus, gambar eksternal diblokir bawaan, dan setiap tautan diperiksa sebelum dibuka.',
+          detail: 'Anda tetap bisa memilih memuat gambar saat memercayai pengirim.',
+        },
+        {
+          index: '04',
+          title: 'Unduh lalu tutup sesi',
+          body: 'Simpan pesan dalam format .eml, unduh lampiran, atau salin sumber mentahnya. Setelah selesai, bersihkan sesi lokal atau hapus akun permanen di server Mail.tm.',
+          detail: 'Kendali penuh atas apa yang tetap ada di browser Anda.',
+        },
+      ],
+      sceneCreateShuffle: 'Acak contoh',
+      sceneCreateDomain: 'Domain aktif Mail.tm',
+      sceneCreateReady: 'Siap dipakai menerima pesan',
+      sceneReceiveChannel: 'Jalur SSE Mercure aktif',
+      sceneReceiveIncoming: 'Pesan baru diterima',
+      sceneReceiveFallback: 'Cadangan: sinkronisasi berkala otomatis',
+      sceneReceiveCountLabel: 'pesan di kotak masuk',
+      sceneShieldHeading: 'Pemeriksaan isi sebelum ditampilkan',
+      sceneShieldScript: 'Skrip & handler inline dihapus dari HTML',
+      sceneShieldPixelBlocked: 'Piksel pelacak eksternal diblokir',
+      sceneShieldPixelAllowed: 'Gambar eksternal ditampilkan atas izin Anda',
+      sceneShieldLink: 'Tautan diekstrak ke dialog konfirmasi',
+      sceneShieldToggle: 'Ubah pratinjau gambar eksternal',
+      sceneCleanHeading: 'Akhiri sesi sesuai kebutuhan',
+      sceneCleanLocal: 'Hapus token dari browser ini saja',
+      sceneCleanPermanent: 'Hapus akun permanen di server Mail.tm',
+      sceneCleanQuota: 'Ruang akun kembali kosong setelah dihapus',
+      bentoKicker: 'Keamanan & Kinerja',
+      bentoHeading: 'Dibangun agar tenang dan jujur pada cara kerjanya.',
+      bentoSandboxTitle: 'Isolasi HTML ketat tanpa kompromi',
+      bentoSandboxBody:
+        'Setiap email dari pengirim tak dikenal diperlakukan sebagai konten tidak tepercaya sebelum tampil di layar Anda.',
+      bentoSandboxItems: [
+        'Iframe sandbox="" memblokir JavaScript dan pengiriman formulir',
+        'Gambar jarak jauh nonaktif bawaan untuk meredam piksel pelacak',
+        'Dialog peringatan menampilkan URL penuh sebelum membuka tab baru',
+      ],
+      bentoRateValue: '8 QPS',
+      bentoRateTitle: 'Kepatuhan batas permintaan',
+      bentoRateBody:
+        'Pembatas antrean dan deduplikasi permintaan GET menjaga penggunaan tetap patuh pada batas API Mail.tm per alamat IP.',
+      bentoSyncTitle: 'Dua jalur sinkronisasi',
+      bentoSyncBody:
+        'Mercure SSE mendorong pesan masuk secara langsung, sementara polling berkala dengan backoff aktif otomatis saat koneksi tidak stabil.',
+      bentoReaderTitle: 'Tiga mode pembacaan & unduhan penuh',
+      bentoReaderBody:
+        'Beralih cepat antara tampilan HTML terisolasi, teks biasa, dan sumber mentah, serta unduh file .eml atau lampiran secara langsung.',
+      limitsKicker: 'Transparansi',
+      limitsHeading: 'Jelas tentang apa yang didukung dan batasannya.',
+      limitsDoTitle: 'Didukung penuh',
+      limitsDoItems: [
+        'Membuat mailbox sementara dari domain aktif Mail.tm',
+        'Menerima email dengan pembaruan realtime dan pencarian lokal',
+        'Mengunduh lampiran, file .eml, dan melihat sumber asli',
+        'Menghapus pesan, sesi lokal, atau akun permanen',
+      ],
+      limitsDontTitle: 'Bukan tujuan layanan',
+      limitsDontItems: [
+        'Tidak mendukung pengiriman email keluar (hanya terima)',
+        'Bukan penyimpanan permanen atau arsip jangka panjang',
+        'Jangan dipakai untuk perbankan atau pemulihan akun penting',
+        'Tidak menjamin anonimitas mutlak atau penerimaan dari semua pengirim',
+      ],
+      finalHeading: 'Siap memakai kotak masuk sementara?',
+      finalSubheading:
+        'Buat alamat baru dari domain aktif Mail.tm sekarang, atau coba tampilan lengkapnya lebih dulu melalui simulasi lokal.',
+    },
   },
   en: {
     appName: 'KilatPos',
@@ -393,5 +558,108 @@ export const translations: Record<Language, TranslationKeys> = {
     messageNotFound: 'Message not found. Inbox will refresh.',
     accountDeletedNotice: 'This mailbox has been deleted and cannot be recovered.',
     domainUnavailable: 'This domain is unavailable. Choose another active domain.',
+    viewLandingPage: 'Overview Page',
+    landing: {
+      navHow: 'How It Works',
+      navSecurity: 'Security',
+      navLimits: 'Limits',
+      navStart: 'Start',
+      kicker: 'Temporary inbox · Powered by Mail.tm',
+      headline: 'A disposable email address ready in seconds.',
+      subheadline:
+        'Receive messages without exposing your primary inbox. Connected directly to active Mail.tm domains with realtime updates and an isolated HTML reader.',
+      ctaPrimary: 'Create New Email',
+      ctaDemo: 'Try Demo Inbox',
+      ctaOpenApp: 'Open App',
+      ctaShort: 'New Email',
+      scrollHint: 'Scroll to follow the flow',
+      previewLabel: 'KilatPos interface preview',
+      storyKicker: 'How It Works',
+      storyHeading: 'From creation to clean slate, in four steps.',
+      storySubheading:
+        'Every stage is built to receive mail quickly and close the session without leaving local clutter behind.',
+      steps: [
+        {
+          index: '01',
+          title: 'Generate from active domains',
+          body: 'Pick your own username or randomize one instantly. KilatPos loads active public domains directly from Mail.tm with no lengthy sign-up.',
+          detail: 'Strong random passwords are generated locally in your browser.',
+        },
+        {
+          index: '02',
+          title: 'Receive messages in realtime',
+          body: 'As soon as a sender delivers mail, Mercure SSE pushes updates straight to your inbox. If the stream drops, periodic polling takes over.',
+          detail: 'Backed by a request queue honoring the 8 QPS upstream limit.',
+        },
+        {
+          index: '03',
+          title: 'Read inside strict isolation',
+          body: 'HTML bodies render inside a locked sandbox iframe. Scripts and forms are stripped, remote images stay blocked by default, and every link is reviewed before opening.',
+          detail: 'You can always load remote images when you trust the sender.',
+        },
+        {
+          index: '04',
+          title: 'Download and wipe clean',
+          body: 'Save messages as .eml files, download attachments, or copy raw source. When finished, clear the local browser session or delete the account on Mail.tm.',
+          detail: 'Full control over what remains in your browser.',
+        },
+      ],
+      sceneCreateShuffle: 'Shuffle sample',
+      sceneCreateDomain: 'Active Mail.tm domain',
+      sceneCreateReady: 'Ready to receive messages',
+      sceneReceiveChannel: 'Mercure SSE stream active',
+      sceneReceiveIncoming: 'New message received',
+      sceneReceiveFallback: 'Fallback: automatic periodic sync',
+      sceneReceiveCountLabel: 'messages in inbox',
+      sceneShieldHeading: 'Content inspection before render',
+      sceneShieldScript: 'Scripts & inline handlers stripped from HTML',
+      sceneShieldPixelBlocked: 'Remote tracking pixel blocked',
+      sceneShieldPixelAllowed: 'Remote images shown by your choice',
+      sceneShieldLink: 'Links extracted to confirmation dialog',
+      sceneShieldToggle: 'Toggle remote image preview',
+      sceneCleanHeading: 'End the session your way',
+      sceneCleanLocal: 'Remove session token from this browser only',
+      sceneCleanPermanent: 'Delete account permanently on Mail.tm',
+      sceneCleanQuota: 'Mailbox storage resets once removed',
+      bentoKicker: 'Security & Reliability',
+      bentoHeading: 'Built to be calm and honest about how it works.',
+      bentoSandboxTitle: 'Strict HTML isolation by default',
+      bentoSandboxBody:
+        'Every email from an unfamiliar sender is treated as untrusted content before a single pixel renders.',
+      bentoSandboxItems: [
+        'sandbox="" iframe blocks JavaScript and form submissions',
+        'Remote images start disabled to reduce tracking pixels',
+        'Confirmation dialog reveals full URLs before opening a tab',
+      ],
+      bentoRateValue: '8 QPS',
+      bentoRateTitle: 'Upstream rate-limit discipline',
+      bentoRateBody:
+        'Built-in request pacing and concurrent GET deduplication keep traffic within the Mail.tm per-IP limit.',
+      bentoSyncTitle: 'Dual synchronization path',
+      bentoSyncBody:
+        'Mercure SSE delivers incoming messages live, while periodic polling with backoff activates automatically on disconnect.',
+      bentoReaderTitle: 'Three reader modes & full downloads',
+      bentoReaderBody:
+        'Switch between isolated HTML, plain text, and raw source, and export .eml files or individual attachments directly.',
+      limitsKicker: 'Transparency',
+      limitsHeading: 'Clear about what is supported and what is not.',
+      limitsDoTitle: 'Supported',
+      limitsDoItems: [
+        'Create temporary mailboxes from active Mail.tm domains',
+        'Receive messages with realtime updates and local search',
+        'Download attachments, .eml files, and inspect raw source',
+        'Delete individual messages, local sessions, or accounts',
+      ],
+      limitsDontTitle: 'Out of scope',
+      limitsDontItems: [
+        'Receive-only inbox (sending outbound email is unsupported)',
+        'Not a permanent mailbox or long-term archive',
+        'Not for banking, recovery, or sensitive primary accounts',
+        'No guarantee of absolute anonymity or universal delivery',
+      ],
+      finalHeading: 'Ready to spin up a temporary inbox?',
+      finalSubheading:
+        'Create a fresh address from active Mail.tm domains now, or explore the full workspace through the local demo.',
+    },
   },
 };

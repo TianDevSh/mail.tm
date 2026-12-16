@@ -13,6 +13,7 @@ import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import { CreateMailboxSheet } from './components/CreateMailboxSheet';
 import { DashboardStats } from './components/DashboardStats';
 import { InboxList } from './components/InboxList';
+import { LandingPage } from './components/LandingPage';
 import { MessageDetailSheet } from './components/MessageDetailSheet';
 import { SettingsView } from './components/SettingsView';
 import { SpotlightCard } from './components/SpotlightCard';
@@ -55,6 +56,12 @@ function isDemoParamActive(): boolean {
   return new URLSearchParams(window.location.search).get('demo') === '1';
 }
 
+function isAppParamActive(): boolean {
+  if (typeof window === 'undefined') return false;
+  const params = new URLSearchParams(window.location.search);
+  return params.get('app') === '1' || params.get('autostart') === '1';
+}
+
 function triggerBlobDownload(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
@@ -68,10 +75,13 @@ function triggerBlobDownload(blob: Blob, filename: string): void {
 }
 
 export default function App() {
-  const isDemo = useMemo(() => isDemoParamActive(), []);
+  const [isDemo, setIsDemo] = useState<boolean>(() => isDemoParamActive());
   const [preferences, setPreferences] = useState<AppPreferences>(() => loadPreferences());
   const t = translations[preferences.language];
 
+  const [showLanding, setShowLanding] = useState<boolean>(
+    () => !isDemoParamActive() && !isAppParamActive() && loadSession() === null
+  );
   const [activeTab, setActiveTab] = useState<ActiveTab>('home');
   const [session, setSession] = useState<MailboxSession | null>(() => {
     if (isDemoParamActive()) {
@@ -206,6 +216,10 @@ export default function App() {
     setMessageDetail(null);
     setRealtimeStatus('disconnected');
     knownMessageIdsRef.current = new Set();
+    if (!isDemoParamActive()) {
+      setIsDemo(false);
+      setDemoMessages([]);
+    }
   }, []);
 
   const loadInboxAndAccount = useCallback(
@@ -335,6 +349,9 @@ export default function App() {
       setSession(nextSession);
       setPage(1);
       setInboxError(null);
+      setShowLanding(false);
+      setActiveTab('home');
+      window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
       return {};
     }
 
@@ -362,6 +379,9 @@ export default function App() {
       setSession(nextSession);
       setPage(1);
       setInboxError(null);
+      setShowLanding(false);
+      setActiveTab('home');
+      window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
       return {};
     } catch {
       // Account exists on server, token step failed -> offer retry login without recreating account
@@ -381,6 +401,9 @@ export default function App() {
       setAccount({ ...DEMO_ACCOUNT, address });
       setSession(nextSession);
       setInboxError(null);
+      setShowLanding(false);
+      setActiveTab('home');
+      window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
       return {};
     }
 
@@ -398,6 +421,9 @@ export default function App() {
       setSession(nextSession);
       setPage(1);
       setInboxError(null);
+      setShowLanding(false);
+      setActiveTab('home');
+      window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
       return {};
     } catch (err) {
       return { errorMessage: mapErrorMessage(err) };
@@ -572,6 +598,39 @@ export default function App() {
     showToast(preferences.language === 'id' ? 'Sesi lokal dibersihkan' : 'Local session cleared');
   }, [handleClearLocalSession, preferences.language, showToast]);
 
+  const handleStartDemo = useCallback(() => {
+    setIsDemo(true);
+    setAccount(DEMO_ACCOUNT);
+    setDomains(DEMO_DOMAINS);
+    setDomainsError(null);
+    setDemoMessages(DEMO_MESSAGES);
+    setMessages(getDemoSummaries(DEMO_MESSAGES));
+    setTotalItems(DEMO_MESSAGES.length);
+    setView({});
+    setPage(1);
+    setInboxError(null);
+    setSearchQuery('');
+    setSelectedMessageId(null);
+    setMessageDetail(null);
+    setSession({
+      accountId: DEMO_ACCOUNT.id,
+      address: DEMO_ACCOUNT.address,
+      token: 'demo-session-token',
+      createdAt: DEMO_ACCOUNT.createdAt,
+      isDemo: true,
+    });
+    setRealtimeStatus('connected');
+    knownMessageIdsRef.current = new Set(DEMO_MESSAGES.map((m) => m.id));
+    setActiveTab('home');
+    setShowLanding(false);
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+  }, []);
+
+  const handleOpenLanding = useCallback(() => {
+    setShowLanding(true);
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+  }, []);
+
   return (
     <MotionConfig reducedMotion="user">
       <div className="relative min-h-dvh bg-[#080809] text-[#f5f5f7]">
@@ -581,16 +640,49 @@ export default function App() {
           aria-hidden="true"
         />
 
-        {/* Scalable Page Shell (iOS-style depth recession when any sheet opens; fixed nav/sheets live outside) */}
+        {/* Scalable Page Shell (iOS-style depth recession when any sheet opens; omit will-change when idle so sticky works) */}
         <motion.div
+          initial={false}
           animate={
             anySheetOpen
               ? { scale: 0.968, y: 6, opacity: 0.68 }
               : { scale: 1, y: 0, opacity: 1 }
           }
           transition={SPRING_SHEET}
-          className="relative z-10 min-h-dvh flex flex-col origin-top will-change-transform"
+          className={`relative z-10 min-h-dvh flex flex-col origin-top ${
+            anySheetOpen ? 'will-change-transform' : ''
+          }`}
         >
+          <AnimatePresence mode="wait" initial={false}>
+            {showLanding ? (
+              <motion.div
+                key="view-landing"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0, transition: { duration: 0.16, ease: EASE_OUT_EXPO } }}
+                transition={{ duration: 0.25, ease: EASE_OUT_EXPO }}
+                className="min-h-dvh flex flex-col"
+              >
+                <LandingPage
+                  t={t}
+                  lang={preferences.language}
+                  onChangeLanguage={(language) =>
+                    handleUpdatePreferences({ ...preferences, language })
+                  }
+                  onCreateMailbox={() => openCreateModal('create')}
+                  onLoginExisting={() => openCreateModal('login')}
+                  onStartDemo={handleStartDemo}
+                />
+              </motion.div>
+            ) : (
+              <motion.div
+                key="view-app"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0, transition: { duration: 0.14, ease: EASE_OUT_EXPO } }}
+                transition={{ duration: 0.24, ease: EASE_OUT_EXPO }}
+                className="min-h-dvh flex flex-col"
+              >
           {/* Desktop Top Navigation Bar (Strict 3-Zone Contract) */}
           <header className="hidden lg:block sticky top-0 z-30 bg-[#080809]/85 backdrop-blur-md border-b border-white/[0.06]">
             <div className="max-w-[1160px] mx-auto px-6 h-16 flex items-center justify-between gap-8">
@@ -964,6 +1056,7 @@ export default function App() {
                     onClearLocalSession={handleUserClearLocalSession}
                     onDeleteAccountPermanently={handleDeleteAccountPermanently}
                     onConfirmSheetChange={setDeleteConfirmSheetOpen}
+                    onOpenLanding={handleOpenLanding}
                     t={t}
                   />
                 </motion.div>
@@ -978,6 +1071,13 @@ export default function App() {
                 {t.appName} · {t.temporaryInbox}
               </span>
               <div className="flex items-center gap-5">
+                <button
+                  type="button"
+                  onClick={handleOpenLanding}
+                  className="hover:text-[#f5f5f7] transition-colors cursor-pointer"
+                >
+                  {t.viewLandingPage}
+                </button>
                 <a
                   href="https://mail.tm/"
                   target="_blank"
@@ -997,9 +1097,13 @@ export default function App() {
               </div>
             </div>
           </footer>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </motion.div>
 
         {/* Mobile Floating Frosted Pill Bottom Navigation (outside scaled shell so fixed positioning stays intact) */}
+        {!showLanding && (
         <div className="lg:hidden fixed bottom-3 left-1/2 -translate-x-1/2 z-40 pb-safe pointer-events-none">
           <motion.nav
             aria-label="Navigasi seluler"
@@ -1086,6 +1190,7 @@ export default function App() {
             </div>
           </motion.nav>
         </div>
+        )}
 
         {/* Sleek Floating Feedback Toast (centered wrapper avoids transform conflict with Motion) */}
         <div

@@ -14,6 +14,7 @@ type SettingsViewProps = {
   onClearLocalSession: () => void;
   onDeleteAccountPermanently: () => Promise<void>;
   onConfirmSheetChange?: (open: boolean) => void;
+  onOpenLanding?: () => void;
   t: TranslationKeys;
 };
 
@@ -24,6 +25,7 @@ export function SettingsView({
   onClearLocalSession,
   onDeleteAccountPermanently,
   onConfirmSheetChange,
+  onOpenLanding,
   t,
 }: SettingsViewProps) {
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
@@ -299,6 +301,15 @@ export function SettingsView({
               <span>{t.termsLinkLabel}</span>
               <ExternalLink className="w-3 h-3" />
             </a>
+            {onOpenLanding && (
+              <button
+                type="button"
+                onClick={onOpenLanding}
+                className="text-[#92929b] hover:text-[#f5f5f7] transition-colors cursor-pointer"
+              >
+                {t.viewLandingPage}
+              </button>
+            )}
           </div>
         </SpotlightCard>
       </motion.section>
