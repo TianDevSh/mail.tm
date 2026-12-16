@@ -9,11 +9,13 @@ import {
   RefreshCw,
   Settings,
 } from 'lucide-react';
+import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import { CreateMailboxSheet } from './components/CreateMailboxSheet';
 import { DashboardStats } from './components/DashboardStats';
 import { InboxList } from './components/InboxList';
 import { MessageDetailSheet } from './components/MessageDetailSheet';
 import { SettingsView } from './components/SettingsView';
+import { SpotlightCard } from './components/SpotlightCard';
 import {
   DEMO_ACCOUNT,
   DEMO_DOMAINS,
@@ -44,6 +46,7 @@ import {
   type MailTmSource,
   type RealtimeStatus,
 } from './types/mailtm';
+import { EASE_OUT_EXPO, SPRING_SHEET, SPRING_SNAPPY } from './utils/motion';
 
 type ActiveTab = 'home' | 'inbox' | 'settings';
 
@@ -112,10 +115,33 @@ export default function App() {
   );
 
   const [copiedAddress, setCopiedAddress] = useState(false);
+  const [heroRefreshSpin, setHeroRefreshSpin] = useState(0);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+
+  const showToast = useCallback((message: string) => {
+    setToastMessage(message);
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = window.setTimeout(() => {
+      setToastMessage(null);
+      toastTimerRef.current = null;
+    }, 2200);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
 
   // Sheets
   const [createSheetOpen, setCreateSheetOpen] = useState(false);
   const [createSheetMode, setCreateSheetMode] = useState<'create' | 'login'>('create');
+  const [deleteConfirmSheetOpen, setDeleteConfirmSheetOpen] = useState(false);
 
   const [selectedMessageId, setSelectedMessageId] = useState<string | null>(null);
   const [messageDetail, setMessageDetail] = useState<MailTmMessageDetail | null>(null);
@@ -281,6 +307,7 @@ export default function App() {
     try {
       await navigator.clipboard.writeText(account.address);
       setCopiedAddress(true);
+      showToast(t.addressCopied);
       window.setTimeout(() => setCopiedAddress(false), 1800);
     } catch {
       // Ignore clipboard failures
@@ -442,14 +469,17 @@ export default function App() {
 
   const handleDeleteMessage = async (messageId: string) => {
     if (!session) return;
+    const deletedLabel = preferences.language === 'id' ? 'Pesan dihapus' : 'Message deleted';
     if (session.isDemo) {
       setDemoMessages((prev) => prev.filter((m) => m.id !== messageId));
+      showToast(deletedLabel);
       return;
     }
 
     await mailTmClient.deleteMessage(session.token, messageId);
     setMessages((prev) => prev.filter((m) => m.id !== messageId));
     setTotalItems((prev) => Math.max(0, prev - 1));
+    showToast(deletedLabel);
     void loadInboxAndAccount(session, page, false);
   };
 
@@ -525,377 +555,593 @@ export default function App() {
   const addressParts = account?.address ? account.address.split('@') : null;
   const localPart = addressParts?.[0] ?? t.appName;
   const domainPart = addressParts?.[1] ? `@${addressParts[1]}` : t.heroEmptySubtitle;
+  const anySheetOpen = createSheetOpen || Boolean(selectedMessageId) || deleteConfirmSheetOpen;
+
+  const handleCloseMessageDetail = useCallback(() => {
+    setSelectedMessageId(null);
+    setMessageDetail(null);
+    setDetailError(null);
+  }, []);
+
+  const handleCloseCreateSheet = useCallback(() => {
+    setCreateSheetOpen(false);
+  }, []);
+
+  const handleUserClearLocalSession = useCallback(() => {
+    handleClearLocalSession();
+    showToast(preferences.language === 'id' ? 'Sesi lokal dibersihkan' : 'Local session cleared');
+  }, [handleClearLocalSession, preferences.language, showToast]);
 
   return (
-    <div className="min-h-dvh bg-[#080809] text-[#f5f5f7] flex flex-col">
-      {/* Desktop Top Navigation Bar (Strict 3-Zone Contract) */}
-      <header className="hidden lg:block sticky top-0 z-30 bg-[#080809]/85 backdrop-blur-md border-b border-white/[0.06]">
-        <div className="max-w-[1160px] mx-auto px-6 h-16 flex items-center justify-between gap-8">
-          <button
-            type="button"
-            onClick={() => setActiveTab('home')}
-            className="text-lg font-extrabold tracking-tight text-[#f5f5f7] whitespace-nowrap shrink-0"
-          >
-            {t.appName}
-          </button>
+    <MotionConfig reducedMotion="user">
+      <div className="relative min-h-dvh bg-[#080809] text-[#f5f5f7]">
+        {/* Ultra-subtle drifting monochrome top ambient light */}
+        <div
+          className="pointer-events-none fixed top-0 left-1/2 w-[780px] max-w-[140vw] h-[280px] z-0 ambient-top-glow"
+          aria-hidden="true"
+        />
 
-          <nav className="flex items-center gap-7 text-sm font-medium" aria-label="Navigasi utama">
-            <button
-              type="button"
-              onClick={() => setActiveTab('home')}
-              className={`whitespace-nowrap shrink-0 transition-colors py-1 ${
-                activeTab === 'home'
-                  ? 'text-[#f5f5f7] border-b-2 border-[#f5f5f7]'
-                  : 'text-[#92929b] hover:text-[#f5f5f7]'
-              }`}
-            >
-              {t.navHome}
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('inbox')}
-              className={`whitespace-nowrap shrink-0 transition-colors py-1 inline-flex items-center gap-1.5 ${
-                activeTab === 'inbox'
-                  ? 'text-[#f5f5f7] border-b-2 border-[#f5f5f7]'
-                  : 'text-[#92929b] hover:text-[#f5f5f7]'
-              }`}
-            >
-              <span>{t.navInbox}</span>
-              {account && unreadCount > 0 && (
-                <span className="text-xs tabular-nums text-[#e4b66a]">({unreadCount})</span>
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('settings')}
-              className={`whitespace-nowrap shrink-0 transition-colors py-1 ${
-                activeTab === 'settings'
-                  ? 'text-[#f5f5f7] border-b-2 border-[#f5f5f7]'
-                  : 'text-[#92929b] hover:text-[#f5f5f7]'
-              }`}
-            >
-              {t.navSettings}
-            </button>
-          </nav>
+        {/* Scalable Page Shell (iOS-style depth recession when any sheet opens; fixed nav/sheets live outside) */}
+        <motion.div
+          animate={
+            anySheetOpen
+              ? { scale: 0.968, y: 6, opacity: 0.68 }
+              : { scale: 1, y: 0, opacity: 1 }
+          }
+          transition={SPRING_SHEET}
+          className="relative z-10 min-h-dvh flex flex-col origin-top will-change-transform"
+        >
+          {/* Desktop Top Navigation Bar (Strict 3-Zone Contract) */}
+          <header className="hidden lg:block sticky top-0 z-30 bg-[#080809]/85 backdrop-blur-md border-b border-white/[0.06]">
+            <div className="max-w-[1160px] mx-auto px-6 h-16 flex items-center justify-between gap-8">
+              <motion.button
+                type="button"
+                whileHover={{ opacity: 0.85 }}
+                whileTap={{ scale: 0.97 }}
+                onClick={() => setActiveTab('home')}
+                className="text-lg font-extrabold tracking-tight text-[#f5f5f7] whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                {t.appName}
+              </motion.button>
 
-          <div className="flex items-center gap-3 shrink-0">
-            <button
-              type="button"
-              onClick={() => openCreateModal('create')}
-              className="min-h-[40px] px-4 rounded-full bg-[#f5f5f7] text-[#080809] text-xs font-semibold hover:bg-white transition-colors whitespace-nowrap shrink-0"
-            >
-              {t.createEmailNew}
-            </button>
-          </div>
-        </div>
-      </header>
-
-      {/* Main Content Container */}
-      <main className="flex-1 w-full max-w-[1160px] mx-auto px-[18px] sm:px-6 pt-5 pb-28 lg:py-8">
-        {/* HOME / DASHBOARD VIEW */}
-        {activeTab === 'home' && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-start">
-            {/* Left Column (Mobile full-width flow matching video proportions) */}
-            <div className="lg:col-span-5 space-y-3.5">
-              {/* Hero Header Card / Active Mailbox Zone (mirrors video "Today / Push / Start Workout" hierarchy) */}
-              <section className="space-y-3.5">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="text-xs font-medium text-[#92929b]">
-                      {isDemo ? `${t.temporaryInbox} · ${t.demoModeLabel}` : t.temporaryInbox}
-                    </div>
-                    <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-[#f5f5f7] mt-1 truncate">
-                      {account ? localPart : t.appName}
-                    </h1>
-                    <p className="text-xs font-mono text-[#92929b] mt-1 truncate">{domainPart}</p>
-                  </div>
-
-                  {account && (
-                    <button
-                      type="button"
-                      onClick={() => void loadInboxAndAccount(session!, page, false)}
-                      disabled={inboxLoading}
-                      aria-label={t.refreshInbox}
-                      className="min-h-[44px] min-w-[44px] rounded-full bg-[#121214] border border-white/[0.08] flex items-center justify-center text-[#d7d7dc] hover:bg-[#19191d] shrink-0"
-                    >
-                      <RefreshCw className={`w-4 h-4 ${inboxLoading ? 'animate-spin' : ''}`} />
-                    </button>
-                  )}
-                </div>
-
-                {/* Primary Pill CTA matching bright "Start Workout" button in reference video */}
-                {account ? (
-                  <div className="space-y-2.5">
-                    <button
-                      type="button"
-                      onClick={handleCopyAddress}
-                      className="w-full min-h-[50px] px-5 rounded-full bg-[#f5f5f7] hover:bg-white text-[#080809] text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors active:scale-[0.99]"
-                    >
-                      {copiedAddress ? (
-                        <>
-                          <Check className="w-4 h-4 text-emerald-700" />
-                          <span>{t.addressCopied}</span>
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="w-4 h-4" />
-                          <span>{t.copyAddress}</span>
-                        </>
-                      )}
-                    </button>
-
-                    <div className="grid grid-cols-2 gap-2.5">
-                      <button
-                        type="button"
-                        onClick={() => openCreateModal('create')}
-                        className="min-h-[44px] px-4 rounded-full bg-[#121214] hover:bg-[#19191d] border border-white/[0.08] text-xs font-semibold text-[#f5f5f7] inline-flex items-center justify-center gap-1.5"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                        <span>{t.createEmailNew}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => openCreateModal('login')}
-                        className="min-h-[44px] px-4 rounded-full bg-[#121214] hover:bg-[#19191d] border border-white/[0.08] text-xs font-semibold text-[#d7d7dc] inline-flex items-center justify-center gap-1.5"
-                      >
-                        <LogIn className="w-3.5 h-3.5" />
-                        <span>{t.loginExisting}</span>
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="space-y-2.5">
-                    <button
-                      type="button"
-                      onClick={() => openCreateModal('create')}
-                      className="w-full min-h-[50px] px-5 rounded-full bg-[#f5f5f7] hover:bg-white text-[#080809] text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors active:scale-[0.99]"
-                    >
-                      <Plus className="w-4 h-4" />
-                      <span>{t.createEmailNew}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => openCreateModal('login')}
-                      className="w-full min-h-[44px] px-5 rounded-full bg-[#121214] hover:bg-[#19191d] border border-white/[0.08] text-xs font-semibold text-[#d7d7dc] inline-flex items-center justify-center gap-2"
-                    >
-                      <LogIn className="w-3.5 h-3.5" />
-                      <span>{t.loginExisting}</span>
-                    </button>
-                  </div>
-                )}
-              </section>
-
-              {/* 3-Column Bento Stat Cards + Quota Matrix + 2-Column Visual Cards */}
-              <DashboardStats
-                account={account}
-                messages={messages}
-                totalItems={totalItems}
-                realtimeStatus={realtimeStatus}
-                t={t}
-                lang={preferences.language}
-                onOpenInboxTab={() => setActiveTab('inbox')}
-              />
-            </div>
-
-            {/* Right Column on Desktop / Below Bento on Mobile: Live Inbox */}
-            <div className="lg:col-span-7">
-              <InboxList
-                hasMailbox={Boolean(account)}
-                messages={messages}
-                totalItems={totalItems}
-                page={page}
-                view={view}
-                loading={inboxLoading}
-                errorMessage={inboxError}
-                searchQuery={searchQuery}
-                onSearchChange={setSearchQuery}
-                onRefresh={() => session && void loadInboxAndAccount(session, page, false)}
-                onPageChange={handlePageChange}
-                onSelectMessage={(msg) => void handleSelectMessage(msg)}
-                onCreateMailbox={() => openCreateModal('create')}
-                t={t}
-                lang={preferences.language}
-              />
-            </div>
-          </div>
-        )}
-
-        {/* FOCUSED INBOX VIEW */}
-        {activeTab === 'inbox' && (
-          <div className="max-w-3xl mx-auto space-y-4">
-            {account && (
-              <div className="rounded-[22px] bg-[#121214] border border-white/[0.07] p-4 flex flex-wrap items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="text-xs text-[#92929b]">{t.activeAddressLabel}</div>
-                  <div className="text-sm font-mono font-semibold text-[#f5f5f7] truncate mt-0.5">
-                    {account.address}
-                  </div>
-                </div>
+              <nav className="flex items-center gap-7 text-sm font-medium" aria-label="Navigasi utama">
                 <button
                   type="button"
-                  onClick={handleCopyAddress}
-                  className="min-h-[40px] px-4 rounded-full bg-[#f5f5f7] text-[#080809] text-xs font-semibold inline-flex items-center gap-1.5 shrink-0"
+                  onClick={() => setActiveTab('home')}
+                  className={`relative whitespace-nowrap shrink-0 transition-colors py-1.5 cursor-pointer ${
+                    activeTab === 'home' ? 'text-[#f5f5f7]' : 'text-[#92929b] hover:text-[#f5f5f7]'
+                  }`}
                 >
-                  {copiedAddress ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                  <span>{copiedAddress ? t.addressCopied : t.copyAddress}</span>
+                  {t.navHome}
+                  {activeTab === 'home' && (
+                    <motion.span
+                      layoutId="desktop-nav-underline"
+                      transition={SPRING_SNAPPY}
+                      className="absolute inset-x-0 -bottom-0.5 h-0.5 bg-[#f5f5f7] rounded-full"
+                      aria-hidden="true"
+                    />
+                  )}
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('inbox')}
+                  className={`relative whitespace-nowrap shrink-0 transition-colors py-1.5 inline-flex items-center gap-1.5 cursor-pointer ${
+                    activeTab === 'inbox' ? 'text-[#f5f5f7]' : 'text-[#92929b] hover:text-[#f5f5f7]'
+                  }`}
+                >
+                  <span>{t.navInbox}</span>
+                  {account && unreadCount > 0 && (
+                    <span className="text-xs tabular-nums text-[#e4b66a]">({unreadCount})</span>
+                  )}
+                  {activeTab === 'inbox' && (
+                    <motion.span
+                      layoutId="desktop-nav-underline"
+                      transition={SPRING_SNAPPY}
+                      className="absolute inset-x-0 -bottom-0.5 h-0.5 bg-[#f5f5f7] rounded-full"
+                      aria-hidden="true"
+                    />
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('settings')}
+                  className={`relative whitespace-nowrap shrink-0 transition-colors py-1.5 cursor-pointer ${
+                    activeTab === 'settings'
+                      ? 'text-[#f5f5f7]'
+                      : 'text-[#92929b] hover:text-[#f5f5f7]'
+                  }`}
+                >
+                  {t.navSettings}
+                  {activeTab === 'settings' && (
+                    <motion.span
+                      layoutId="desktop-nav-underline"
+                      transition={SPRING_SNAPPY}
+                      className="absolute inset-x-0 -bottom-0.5 h-0.5 bg-[#f5f5f7] rounded-full"
+                      aria-hidden="true"
+                    />
+                  )}
+                </button>
+              </nav>
+
+              <div className="flex items-center gap-3 shrink-0">
+                <motion.button
+                  type="button"
+                  whileHover={{ scale: 1.02 }}
+                  whileTap={{ scale: 0.96 }}
+                  transition={SPRING_SNAPPY}
+                  onClick={() => openCreateModal('create')}
+                  className="btn-sheen min-h-[40px] px-4 rounded-full bg-[#f5f5f7] text-[#080809] text-xs font-semibold hover:bg-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  {t.createEmailNew}
+                </motion.button>
               </div>
-            )}
+            </div>
+          </header>
 
-            <InboxList
-              hasMailbox={Boolean(account)}
-              messages={messages}
-              totalItems={totalItems}
-              page={page}
-              view={view}
-              loading={inboxLoading}
-              errorMessage={inboxError}
-              searchQuery={searchQuery}
-              onSearchChange={setSearchQuery}
-              onRefresh={() => session && void loadInboxAndAccount(session, page, false)}
-              onPageChange={handlePageChange}
-              onSelectMessage={(msg) => void handleSelectMessage(msg)}
-              onCreateMailbox={() => openCreateModal('create')}
-              t={t}
-              lang={preferences.language}
-            />
-          </div>
-        )}
+          {/* Main Content Container */}
+          <main className="flex-1 w-full max-w-[1160px] mx-auto px-[18px] sm:px-6 pt-5 pb-28 lg:py-8">
+            <AnimatePresence mode="wait" initial={false}>
+              {/* HOME / DASHBOARD VIEW */}
+              {activeTab === 'home' && (
+                <motion.div
+                  key="tab-home"
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -4, transition: { duration: 0.1, ease: EASE_OUT_EXPO } }}
+                  transition={{ duration: 0.2, ease: EASE_OUT_EXPO }}
+                  className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-start"
+                >
+                  {/* Left Column (Mobile full-width flow matching video proportions) */}
+                  <div className="lg:col-span-5 space-y-3.5">
+                    {/* Hero Header Card / Active Mailbox Zone (mirrors video "Today / Push / Start Workout" hierarchy) */}
+                    <section className="space-y-3.5">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="text-xs font-medium text-[#92929b]">
+                            {isDemo ? `${t.temporaryInbox} · ${t.demoModeLabel}` : t.temporaryInbox}
+                          </div>
+                          <AnimatePresence mode="wait" initial={false}>
+                            <motion.div
+                              key={account?.address ?? 'empty'}
+                              initial={{ opacity: 0, y: 10, filter: 'blur(5px)' }}
+                              animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+                              exit={{ opacity: 0, y: -8, filter: 'blur(4px)' }}
+                              transition={{ duration: 0.34, ease: EASE_OUT_EXPO }}
+                            >
+                              <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-[#f5f5f7] mt-1 truncate">
+                                {account ? localPart : t.appName}
+                              </h1>
+                              <p className="text-xs font-mono text-[#92929b] mt-1 truncate">
+                                {domainPart}
+                              </p>
+                            </motion.div>
+                          </AnimatePresence>
+                        </div>
 
-        {/* SETTINGS & ATTRIBUTION VIEW */}
-        {activeTab === 'settings' && (
-          <div className="max-w-2xl mx-auto">
-            <SettingsView
-              account={account}
-              preferences={preferences}
-              onUpdatePreferences={handleUpdatePreferences}
-              onClearLocalSession={handleClearLocalSession}
-              onDeleteAccountPermanently={handleDeleteAccountPermanently}
-              t={t}
-            />
-          </div>
-        )}
-      </main>
+                        {account && (
+                          <motion.button
+                            type="button"
+                            onClick={() => {
+                              setHeroRefreshSpin((prev) => prev + 360);
+                              void loadInboxAndAccount(session!, page, false);
+                            }}
+                            disabled={inboxLoading}
+                            whileHover={{ scale: 1.05 }}
+                            whileTap={{ scale: 0.92 }}
+                            transition={SPRING_SNAPPY}
+                            aria-label={t.refreshInbox}
+                            className="min-h-[44px] min-w-[44px] rounded-full bg-[#121214] border border-white/[0.08] flex items-center justify-center text-[#d7d7dc] hover:bg-[#19191d] hover:border-white/[0.16] transition-colors shrink-0 cursor-pointer"
+                          >
+                            <motion.span
+                              animate={{ rotate: heroRefreshSpin }}
+                              transition={{ duration: 0.55, ease: EASE_OUT_EXPO }}
+                              className="inline-flex"
+                            >
+                              <RefreshCw className={`w-4 h-4 ${inboxLoading ? 'animate-spin' : ''}`} />
+                            </motion.span>
+                          </motion.button>
+                        )}
+                      </div>
 
-      {/* Visible Mail.tm Attribution Footer */}
-      <footer className="hidden lg:block border-t border-white/[0.06] py-5">
-        <div className="max-w-[1160px] mx-auto px-6 flex items-center justify-between text-xs text-[#92929b]">
-          <span>{t.appName} · {t.temporaryInbox}</span>
-          <div className="flex items-center gap-5">
-            <a
-              href="https://mail.tm/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-[#d7d7dc] hover:text-white font-medium"
-            >
-              {t.attributionLabel}
-            </a>
-            <a
-              href="https://docs.mail.tm/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hover:text-[#f5f5f7]"
-            >
-              {t.docsLinkLabel}
-            </a>
-          </div>
-        </div>
-      </footer>
+                      {/* Primary Pill CTA matching bright "Start Workout" button in reference video */}
+                      {account ? (
+                        <div className="space-y-2.5">
+                          <motion.button
+                            type="button"
+                            onClick={handleCopyAddress}
+                            whileHover={{ scale: 1.01 }}
+                            whileTap={{ scale: 0.975 }}
+                            transition={SPRING_SNAPPY}
+                            className="btn-sheen w-full min-h-[50px] px-5 rounded-full bg-[#f5f5f7] hover:bg-white text-[#080809] text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors shadow-[0_8px_28px_rgba(245,245,247,0.12)] cursor-pointer"
+                          >
+                            <AnimatePresence mode="wait" initial={false}>
+                              {copiedAddress ? (
+                                <motion.span
+                                  key="hero-copied"
+                                  initial={{ opacity: 0, scale: 0.7 }}
+                                  animate={{ opacity: 1, scale: 1 }}
+                                  exit={{ opacity: 0, scale: 0.7 }}
+                                  transition={SPRING_SNAPPY}
+                                  className="inline-flex items-center gap-2"
+                                >
+                                  <Check className="w-4 h-4 text-emerald-700" />
+                                  <span>{t.addressCopied}</span>
+                                </motion.span>
+                              ) : (
+                                <motion.span
+                                  key="hero-copy"
+                                  initial={{ opacity: 0, scale: 0.85 }}
+                                  animate={{ opacity: 1, scale: 1 }}
+                                  exit={{ opacity: 0, scale: 0.85 }}
+                                  transition={{ duration: 0.16, ease: EASE_OUT_EXPO }}
+                                  className="inline-flex items-center gap-2"
+                                >
+                                  <Copy className="w-4 h-4" />
+                                  <span>{t.copyAddress}</span>
+                                </motion.span>
+                              )}
+                            </AnimatePresence>
+                          </motion.button>
 
-      {/* Mobile Floating Frosted Pill Bottom Navigation (matching reference video bottom pill, <= 15% viewport cap) */}
-      <nav
-        aria-label="Navigasi seluler"
-        className="lg:hidden fixed bottom-3 left-1/2 -translate-x-1/2 z-40 pb-safe"
-      >
-        <div className="h-14 px-1.5 rounded-full bg-[#19191d]/92 backdrop-blur-xl border border-white/10 shadow-2xl flex items-center gap-1">
-          <button
-            type="button"
-            onClick={() => setActiveTab('home')}
-            aria-label={t.navHome}
-            className={`min-h-[44px] px-4 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap ${
-              activeTab === 'home'
-                ? 'bg-[#f5f5f7] text-[#080809]'
-                : 'text-[#92929b] hover:text-[#f5f5f7]'
-            }`}
+                          <div className="grid grid-cols-2 gap-2.5">
+                            <motion.button
+                              type="button"
+                              whileHover={{ y: -1 }}
+                              whileTap={{ scale: 0.97 }}
+                              transition={SPRING_SNAPPY}
+                              onClick={() => openCreateModal('create')}
+                              className="min-h-[44px] px-4 rounded-full bg-[#121214] hover:bg-[#19191d] border border-white/[0.08] hover:border-white/[0.15] text-xs font-semibold text-[#f5f5f7] inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                            >
+                              <Plus className="w-3.5 h-3.5" />
+                              <span>{t.createEmailNew}</span>
+                            </motion.button>
+                            <motion.button
+                              type="button"
+                              whileHover={{ y: -1 }}
+                              whileTap={{ scale: 0.97 }}
+                              transition={SPRING_SNAPPY}
+                              onClick={() => openCreateModal('login')}
+                              className="min-h-[44px] px-4 rounded-full bg-[#121214] hover:bg-[#19191d] border border-white/[0.08] hover:border-white/[0.15] text-xs font-semibold text-[#d7d7dc] inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                            >
+                              <LogIn className="w-3.5 h-3.5" />
+                              <span>{t.loginExisting}</span>
+                            </motion.button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="space-y-2.5">
+                          <motion.button
+                            type="button"
+                            whileHover={{ scale: 1.01 }}
+                            whileTap={{ scale: 0.975 }}
+                            transition={SPRING_SNAPPY}
+                            onClick={() => openCreateModal('create')}
+                            className="btn-sheen w-full min-h-[50px] px-5 rounded-full bg-[#f5f5f7] hover:bg-white text-[#080809] text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors shadow-[0_8px_28px_rgba(245,245,247,0.12)] cursor-pointer"
+                          >
+                            <Plus className="w-4 h-4" />
+                            <span>{t.createEmailNew}</span>
+                          </motion.button>
+                          <motion.button
+                            type="button"
+                            whileHover={{ y: -1 }}
+                            whileTap={{ scale: 0.97 }}
+                            transition={SPRING_SNAPPY}
+                            onClick={() => openCreateModal('login')}
+                            className="w-full min-h-[44px] px-5 rounded-full bg-[#121214] hover:bg-[#19191d] border border-white/[0.08] hover:border-white/[0.15] text-xs font-semibold text-[#d7d7dc] inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                          >
+                            <LogIn className="w-3.5 h-3.5" />
+                            <span>{t.loginExisting}</span>
+                          </motion.button>
+                        </div>
+                      )}
+                    </section>
+
+                    {/* 3-Column Bento Stat Cards + Quota Matrix + 2-Column Visual Cards */}
+                    <DashboardStats
+                      account={account}
+                      messages={messages}
+                      totalItems={totalItems}
+                      realtimeStatus={realtimeStatus}
+                      t={t}
+                      lang={preferences.language}
+                      onOpenInboxTab={() => setActiveTab('inbox')}
+                    />
+                  </div>
+
+                  {/* Right Column on Desktop / Below Bento on Mobile: Live Inbox */}
+                  <div className="lg:col-span-7">
+                    <InboxList
+                      hasMailbox={Boolean(account)}
+                      messages={messages}
+                      totalItems={totalItems}
+                      page={page}
+                      view={view}
+                      loading={inboxLoading}
+                      errorMessage={inboxError}
+                      searchQuery={searchQuery}
+                      onSearchChange={setSearchQuery}
+                      onRefresh={() => session && void loadInboxAndAccount(session, page, false)}
+                      onPageChange={handlePageChange}
+                      onSelectMessage={(msg) => void handleSelectMessage(msg)}
+                      onCreateMailbox={() => openCreateModal('create')}
+                      t={t}
+                      lang={preferences.language}
+                    />
+                  </div>
+                </motion.div>
+              )}
+
+              {/* FOCUSED INBOX VIEW */}
+              {activeTab === 'inbox' && (
+                <motion.div
+                  key="tab-inbox"
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -4, transition: { duration: 0.1, ease: EASE_OUT_EXPO } }}
+                  transition={{ duration: 0.2, ease: EASE_OUT_EXPO }}
+                  className="max-w-3xl mx-auto space-y-4"
+                >
+                  {account && (
+                    <SpotlightCard className="p-4 flex flex-wrap items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="text-xs text-[#92929b]">{t.activeAddressLabel}</div>
+                        <div className="text-sm font-mono font-semibold text-[#f5f5f7] truncate mt-0.5">
+                          {account.address}
+                        </div>
+                      </div>
+                      <motion.button
+                        type="button"
+                        whileHover={{ scale: 1.02 }}
+                        whileTap={{ scale: 0.96 }}
+                        transition={SPRING_SNAPPY}
+                        onClick={handleCopyAddress}
+                        className="btn-sheen min-h-[40px] px-4 rounded-full bg-[#f5f5f7] hover:bg-white text-[#080809] text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer"
+                      >
+                        <AnimatePresence mode="wait" initial={false}>
+                          {copiedAddress ? (
+                            <motion.span
+                              key="inbox-copied"
+                              initial={{ scale: 0.5, opacity: 0 }}
+                              animate={{ scale: 1, opacity: 1 }}
+                              exit={{ scale: 0.5, opacity: 0 }}
+                              transition={SPRING_SNAPPY}
+                              className="inline-flex"
+                            >
+                              <Check className="w-3.5 h-3.5 text-emerald-700" />
+                            </motion.span>
+                          ) : (
+                            <motion.span
+                              key="inbox-copy"
+                              initial={{ scale: 0.7, opacity: 0 }}
+                              animate={{ scale: 1, opacity: 1 }}
+                              exit={{ scale: 0.7, opacity: 0 }}
+                              transition={{ duration: 0.14 }}
+                              className="inline-flex"
+                            >
+                              <Copy className="w-3.5 h-3.5" />
+                            </motion.span>
+                          )}
+                        </AnimatePresence>
+                        <span>{copiedAddress ? t.addressCopied : t.copyAddress}</span>
+                      </motion.button>
+                    </SpotlightCard>
+                  )}
+
+                  <InboxList
+                    hasMailbox={Boolean(account)}
+                    messages={messages}
+                    totalItems={totalItems}
+                    page={page}
+                    view={view}
+                    loading={inboxLoading}
+                    errorMessage={inboxError}
+                    searchQuery={searchQuery}
+                    onSearchChange={setSearchQuery}
+                    onRefresh={() => session && void loadInboxAndAccount(session, page, false)}
+                    onPageChange={handlePageChange}
+                    onSelectMessage={(msg) => void handleSelectMessage(msg)}
+                    onCreateMailbox={() => openCreateModal('create')}
+                    t={t}
+                    lang={preferences.language}
+                  />
+                </motion.div>
+              )}
+
+              {/* SETTINGS & ATTRIBUTION VIEW */}
+              {activeTab === 'settings' && (
+                <motion.div
+                  key="tab-settings"
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -4, transition: { duration: 0.1, ease: EASE_OUT_EXPO } }}
+                  transition={{ duration: 0.2, ease: EASE_OUT_EXPO }}
+                  className="max-w-2xl mx-auto"
+                >
+                  <SettingsView
+                    account={account}
+                    preferences={preferences}
+                    onUpdatePreferences={handleUpdatePreferences}
+                    onClearLocalSession={handleUserClearLocalSession}
+                    onDeleteAccountPermanently={handleDeleteAccountPermanently}
+                    onConfirmSheetChange={setDeleteConfirmSheetOpen}
+                    t={t}
+                  />
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </main>
+
+          {/* Visible Mail.tm Attribution Footer */}
+          <footer className="hidden lg:block border-t border-white/[0.06] py-5">
+            <div className="max-w-[1160px] mx-auto px-6 flex items-center justify-between text-xs text-[#92929b]">
+              <span>
+                {t.appName} · {t.temporaryInbox}
+              </span>
+              <div className="flex items-center gap-5">
+                <a
+                  href="https://mail.tm/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[#d7d7dc] hover:text-white font-medium transition-colors"
+                >
+                  {t.attributionLabel}
+                </a>
+                <a
+                  href="https://docs.mail.tm/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hover:text-[#f5f5f7] transition-colors"
+                >
+                  {t.docsLinkLabel}
+                </a>
+              </div>
+            </div>
+          </footer>
+        </motion.div>
+
+        {/* Mobile Floating Frosted Pill Bottom Navigation (outside scaled shell so fixed positioning stays intact) */}
+        <div className="lg:hidden fixed bottom-3 left-1/2 -translate-x-1/2 z-40 pb-safe pointer-events-none">
+          <motion.nav
+            aria-label="Navigasi seluler"
+            initial={false}
+            animate={
+              anySheetOpen
+                ? { y: 28, opacity: 0, scale: 0.94 }
+                : { y: 0, opacity: 1, scale: 1 }
+            }
+            transition={SPRING_SHEET}
+            className={anySheetOpen ? 'pointer-events-none' : 'pointer-events-auto'}
           >
-            <Home className="w-4 h-4" />
-            <span>{t.navHome}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('inbox')}
-            aria-label={t.navInbox}
-            className={`min-h-[44px] px-4 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap ${
-              activeTab === 'inbox'
-                ? 'bg-[#f5f5f7] text-[#080809]'
-                : 'text-[#92929b] hover:text-[#f5f5f7]'
-            }`}
-          >
-            <Inbox className="w-4 h-4" />
-            <span>{t.navInbox}</span>
-            {account && unreadCount > 0 && (
-              <span
-                className={`text-[11px] tabular-nums ${
-                  activeTab === 'inbox' ? 'text-[#080809]' : 'text-[#e4b66a]'
+            <div className="h-14 px-1.5 max-w-[calc(100vw-24px)] rounded-full bg-[#19191d]/92 backdrop-blur-xl border border-white/10 shadow-[0_12px_40px_rgba(0,0,0,0.65)] flex items-center gap-0.5 sm:gap-1">
+              <button
+                type="button"
+                onClick={() => setActiveTab('home')}
+                aria-label={t.navHome}
+                className={`relative min-h-[44px] px-3 sm:px-4 rounded-full text-[11px] sm:text-xs font-semibold inline-flex items-center gap-1 sm:gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
+                  activeTab === 'home' ? 'text-[#080809]' : 'text-[#92929b] hover:text-[#f5f5f7]'
                 }`}
               >
-                {unreadCount}
-              </span>
-            )}
-          </button>
+                {activeTab === 'home' && (
+                  <motion.span
+                    layoutId="mobile-nav-pill"
+                    transition={SPRING_SNAPPY}
+                    className="absolute inset-0 rounded-full bg-[#f5f5f7] shadow-[0_2px_12px_rgba(245,245,247,0.22)]"
+                    aria-hidden="true"
+                  />
+                )}
+                <Home className="relative z-10 w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+                <span className="relative z-10">{t.navHome}</span>
+              </button>
 
-          <button
-            type="button"
-            onClick={() => setActiveTab('settings')}
-            aria-label={t.navSettings}
-            className={`min-h-[44px] px-4 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap ${
-              activeTab === 'settings'
-                ? 'bg-[#f5f5f7] text-[#080809]'
-                : 'text-[#92929b] hover:text-[#f5f5f7]'
-            }`}
-          >
-            <Settings className="w-4 h-4" />
-            <span>{t.navSettings}</span>
-          </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('inbox')}
+                aria-label={t.navInbox}
+                className={`relative min-h-[44px] px-3 sm:px-4 rounded-full text-[11px] sm:text-xs font-semibold inline-flex items-center gap-1 sm:gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
+                  activeTab === 'inbox' ? 'text-[#080809]' : 'text-[#92929b] hover:text-[#f5f5f7]'
+                }`}
+              >
+                {activeTab === 'inbox' && (
+                  <motion.span
+                    layoutId="mobile-nav-pill"
+                    transition={SPRING_SNAPPY}
+                    className="absolute inset-0 rounded-full bg-[#f5f5f7] shadow-[0_2px_12px_rgba(245,245,247,0.22)]"
+                    aria-hidden="true"
+                  />
+                )}
+                <Inbox className="relative z-10 w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+                <span className="relative z-10">{t.navInbox}</span>
+                {account && unreadCount > 0 && (
+                  <span
+                    className={`relative z-10 text-[10px] sm:text-[11px] tabular-nums transition-colors ${
+                      activeTab === 'inbox' ? 'text-[#080809]' : 'text-[#e4b66a]'
+                    }`}
+                  >
+                    {unreadCount}
+                  </span>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab('settings')}
+                aria-label={t.navSettings}
+                className={`relative min-h-[44px] px-3 sm:px-4 rounded-full text-[11px] sm:text-xs font-semibold inline-flex items-center gap-1 sm:gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
+                  activeTab === 'settings'
+                    ? 'text-[#080809]'
+                    : 'text-[#92929b] hover:text-[#f5f5f7]'
+                }`}
+              >
+                {activeTab === 'settings' && (
+                  <motion.span
+                    layoutId="mobile-nav-pill"
+                    transition={SPRING_SNAPPY}
+                    className="absolute inset-0 rounded-full bg-[#f5f5f7] shadow-[0_2px_12px_rgba(245,245,247,0.22)]"
+                    aria-hidden="true"
+                  />
+                )}
+                <Settings className="relative z-10 w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+                <span className="relative z-10">{t.navSettings}</span>
+              </button>
+            </div>
+          </motion.nav>
         </div>
-      </nav>
 
-      {/* Bottom Sheet: Create / Login Mailbox */}
-      <CreateMailboxSheet
-        open={createSheetOpen}
-        initialMode={createSheetMode}
-        onClose={() => setCreateSheetOpen(false)}
-        domains={domains}
-        domainsLoading={domainsLoading}
-        domainsError={domainsError}
-        onRefreshDomains={() => fetchDomains(true)}
-        onCreateAccountAndLogin={handleCreateAccountAndLogin}
-        onLoginExisting={handleLoginExisting}
-        t={t}
-      />
+        {/* Sleek Floating Feedback Toast (centered wrapper avoids transform conflict with Motion) */}
+        <div
+          className="fixed top-4 left-1/2 -translate-x-1/2 z-[60] pointer-events-none pt-safe"
+          aria-live="polite"
+          aria-atomic="true"
+        >
+          <AnimatePresence>
+            {toastMessage && (
+              <motion.div
+                key={toastMessage}
+                initial={{ opacity: 0, y: -14, scale: 0.94 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -10, scale: 0.95 }}
+                transition={SPRING_SNAPPY}
+                className="px-4 py-2 rounded-full bg-[#1c1c21]/95 backdrop-blur-xl border border-white/14 shadow-[0_12px_36px_rgba(0,0,0,0.6)] text-xs font-medium text-[#f5f5f7] inline-flex items-center gap-2 whitespace-nowrap"
+              >
+                <Check className="w-3.5 h-3.5 text-[#55c99a] shrink-0" aria-hidden="true" />
+                <span>{toastMessage}</span>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
 
-      {/* Bottom Sheet: Message Detail + Attachments + Raw Source */}
-      <MessageDetailSheet
-        open={Boolean(selectedMessageId)}
-        onClose={() => {
-          setSelectedMessageId(null);
-          setMessageDetail(null);
-          setDetailError(null);
-        }}
-        message={messageDetail}
-        loading={detailLoading}
-        errorMessage={detailError}
-        markReadFailed={markReadFailed}
-        onRetryMarkRead={(id) => void handleMarkAsRead(id)}
-        onDeleteMessage={handleDeleteMessage}
-        onDownloadMessage={handleDownloadMessage}
-        onDownloadAttachment={handleDownloadAttachment}
-        onFetchSource={handleFetchSource}
-        defaultAllowRemoteImages={preferences.loadRemoteImagesByDefault}
-        t={t}
-        lang={preferences.language}
-      />
-    </div>
+        {/* Bottom Sheet: Create / Login Mailbox */}
+        <CreateMailboxSheet
+          open={createSheetOpen}
+          initialMode={createSheetMode}
+          onClose={handleCloseCreateSheet}
+          domains={domains}
+          domainsLoading={domainsLoading}
+          domainsError={domainsError}
+          onRefreshDomains={() => fetchDomains(true)}
+          onCreateAccountAndLogin={handleCreateAccountAndLogin}
+          onLoginExisting={handleLoginExisting}
+          t={t}
+        />
+
+        {/* Bottom Sheet: Message Detail + Attachments + Raw Source */}
+        <MessageDetailSheet
+          open={Boolean(selectedMessageId)}
+          onClose={handleCloseMessageDetail}
+          message={messageDetail}
+          loading={detailLoading}
+          errorMessage={detailError}
+          markReadFailed={markReadFailed}
+          onRetryMarkRead={(id) => void handleMarkAsRead(id)}
+          onDeleteMessage={handleDeleteMessage}
+          onDownloadMessage={handleDownloadMessage}
+          onDownloadAttachment={handleDownloadAttachment}
+          onFetchSource={handleFetchSource}
+          defaultAllowRemoteImages={preferences.loadRemoteImagesByDefault}
+          t={t}
+          lang={preferences.language}
+        />
+      </div>
+    </MotionConfig>
   );
 }

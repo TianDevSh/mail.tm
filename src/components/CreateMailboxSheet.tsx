@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Check, Copy, Eye, EyeOff, RefreshCw, Shuffle } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import type { TranslationKeys } from '../i18n/translations';
 import type { MailTmDomain } from '../types/mailtm';
 import {
@@ -7,6 +8,7 @@ import {
   generateStrongPassword,
   sanitizeUsernameInput,
 } from '../utils/formatters';
+import { EASE_OUT_EXPO, SPRING_SNAPPY } from '../utils/motion';
 import { BottomSheet } from './BottomSheet';
 
 type CreateMailboxSheetProps = {
@@ -47,6 +49,7 @@ export function CreateMailboxSheet({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [accountCreatedRetryAddress, setAccountCreatedRetryAddress] = useState<string | null>(null);
   const [copiedCreds, setCopiedCreds] = useState(false);
+  const [shuffleSpin, setShuffleSpin] = useState(0);
 
   const activeDomains = domains.filter((d) => d.isActive && !d.isPrivate);
 
@@ -180,13 +183,19 @@ export function CreateMailboxSheet({
               if (!username) setUsername(generateRandomUsername());
               if (!password) setPassword(generateStrongPassword(16));
             }}
-            className={`min-h-[38px] rounded-full text-xs font-semibold transition-colors ${
-              mode === 'create'
-                ? 'bg-[#f5f5f7] text-[#080809]'
-                : 'text-[#92929b] hover:text-[#f5f5f7]'
+            className={`relative min-h-[38px] rounded-full text-xs font-semibold transition-colors cursor-pointer ${
+              mode === 'create' ? 'text-[#080809]' : 'text-[#92929b] hover:text-[#f5f5f7]'
             }`}
           >
-            {t.modeCreate}
+            {mode === 'create' && (
+              <motion.span
+                layoutId="auth-mode-pill"
+                transition={SPRING_SNAPPY}
+                className="absolute inset-0 rounded-full bg-[#f5f5f7] shadow-sm"
+                aria-hidden="true"
+              />
+            )}
+            <span className="relative z-10">{t.modeCreate}</span>
           </button>
           <button
             type="button"
@@ -195,109 +204,150 @@ export function CreateMailboxSheet({
               setErrorMsg(null);
               setAccountCreatedRetryAddress(null);
             }}
-            className={`min-h-[38px] rounded-full text-xs font-semibold transition-colors ${
-              mode === 'login'
-                ? 'bg-[#f5f5f7] text-[#080809]'
-                : 'text-[#92929b] hover:text-[#f5f5f7]'
+            className={`relative min-h-[38px] rounded-full text-xs font-semibold transition-colors cursor-pointer ${
+              mode === 'login' ? 'text-[#080809]' : 'text-[#92929b] hover:text-[#f5f5f7]'
             }`}
           >
-            {t.modeLogin}
+            {mode === 'login' && (
+              <motion.span
+                layoutId="auth-mode-pill"
+                transition={SPRING_SNAPPY}
+                className="absolute inset-0 rounded-full bg-[#f5f5f7] shadow-sm"
+                aria-hidden="true"
+              />
+            )}
+            <span className="relative z-10">{t.modeLogin}</span>
           </button>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          {mode === 'create' ? (
-            <>
-              {/* Username + Randomize */}
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <label htmlFor="mailbox-username" className="text-xs font-medium text-[#d7d7dc]">
-                    {t.usernameLabel}
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setUsername(generateRandomUsername());
+          <AnimatePresence mode="wait" initial={false}>
+            {mode === 'create' ? (
+              <motion.div
+                key="mode-create"
+                initial={{ opacity: 0, x: -10 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: 10 }}
+                transition={{ duration: 0.2, ease: EASE_OUT_EXPO }}
+                className="space-y-4"
+              >
+                {/* Username + Randomize */}
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <label htmlFor="mailbox-username" className="text-xs font-medium text-[#d7d7dc]">
+                      {t.usernameLabel}
+                    </label>
+                    <motion.button
+                      type="button"
+                      whileTap={{ scale: 0.94 }}
+                      onClick={() => {
+                        setShuffleSpin((prev) => prev + 180);
+                        setUsername(generateRandomUsername());
+                        setAccountCreatedRetryAddress(null);
+                      }}
+                      className="inline-flex items-center gap-1 text-xs text-[#f5f5f7] hover:underline cursor-pointer"
+                    >
+                      <motion.span
+                        animate={{ rotate: shuffleSpin }}
+                        transition={SPRING_SNAPPY}
+                        className="inline-flex"
+                      >
+                        <Shuffle className="w-3 h-3" />
+                      </motion.span>
+                      <span>{t.generateRandom}</span>
+                    </motion.button>
+                  </div>
+                  <input
+                    id="mailbox-username"
+                    type="text"
+                    value={username}
+                    onChange={(e) => {
+                      setUsername(sanitizeUsernameInput(e.target.value));
                       setAccountCreatedRetryAddress(null);
                     }}
-                    className="inline-flex items-center gap-1 text-xs text-[#f5f5f7] hover:underline"
-                  >
-                    <Shuffle className="w-3 h-3" />
-                    <span>{t.generateRandom}</span>
-                  </button>
+                    placeholder={t.usernamePlaceholder}
+                    autoComplete="off"
+                    className="w-full min-h-[44px] px-3.5 rounded-xl bg-[#1b1b1f] border border-white/[0.08] text-sm font-mono text-[#f5f5f7] placeholder:text-[#92929b] transition-colors focus:outline-none focus:border-white/30"
+                  />
                 </div>
-                <input
-                  id="mailbox-username"
-                  type="text"
-                  value={username}
-                  onChange={(e) => {
-                    setUsername(sanitizeUsernameInput(e.target.value));
-                    setAccountCreatedRetryAddress(null);
-                  }}
-                  placeholder={t.usernamePlaceholder}
-                  autoComplete="off"
-                  className="w-full min-h-[44px] px-3.5 rounded-xl bg-[#1b1b1f] border border-white/[0.08] text-sm font-mono text-[#f5f5f7] placeholder:text-[#92929b] focus:outline-none focus:border-white/30"
-                />
-              </div>
 
-              {/* Domain Select */}
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <label htmlFor="mailbox-domain" className="text-xs font-medium text-[#d7d7dc]">
-                    {t.domainLabel}
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => void onRefreshDomains()}
-                    disabled={domainsLoading}
-                    className="inline-flex items-center gap-1 text-xs text-[#92929b] hover:text-[#f5f5f7]"
+                {/* Domain Select */}
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <label htmlFor="mailbox-domain" className="text-xs font-medium text-[#d7d7dc]">
+                      {t.domainLabel}
+                    </label>
+                    <motion.button
+                      type="button"
+                      whileTap={{ scale: 0.94 }}
+                      onClick={() => void onRefreshDomains()}
+                      disabled={domainsLoading}
+                      className="inline-flex items-center gap-1 text-xs text-[#92929b] hover:text-[#f5f5f7] transition-colors cursor-pointer"
+                    >
+                      <RefreshCw className={`w-3 h-3 ${domainsLoading ? 'animate-spin' : ''}`} />
+                      <span>{t.refreshDomains}</span>
+                    </motion.button>
+                  </div>
+                  <select
+                    id="mailbox-domain"
+                    value={selectedDomain}
+                    onChange={(e) => {
+                      setSelectedDomain(e.target.value);
+                      setAccountCreatedRetryAddress(null);
+                    }}
+                    className="w-full min-h-[44px] px-3.5 rounded-xl bg-[#1b1b1f] border border-white/[0.08] text-sm font-mono text-[#f5f5f7] transition-colors focus:outline-none focus:border-white/30"
                   >
-                    <RefreshCw className={`w-3 h-3 ${domainsLoading ? 'animate-spin' : ''}`} />
-                    <span>{t.refreshDomains}</span>
-                  </button>
+                    {activeDomains.length === 0 ? (
+                      <option value="">{domainsLoading ? 'Memuat domain…' : '—'}</option>
+                    ) : (
+                      activeDomains.map((d) => (
+                        <option key={d.id} value={d.domain}>
+                          @{d.domain}
+                        </option>
+                      ))
+                    )}
+                  </select>
+                  <AnimatePresence initial={false}>
+                    {domainsError && (
+                      <motion.p
+                        key="domains-error"
+                        initial={{ opacity: 0, y: -4 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -4 }}
+                        transition={{ duration: 0.18, ease: EASE_OUT_EXPO }}
+                        className="text-[11px] text-[#ed7474]"
+                        role="alert"
+                      >
+                        {domainsError}
+                      </motion.p>
+                    )}
+                  </AnimatePresence>
                 </div>
-                <select
-                  id="mailbox-domain"
-                  value={selectedDomain}
-                  onChange={(e) => {
-                    setSelectedDomain(e.target.value);
-                    setAccountCreatedRetryAddress(null);
-                  }}
-                  className="w-full min-h-[44px] px-3.5 rounded-xl bg-[#1b1b1f] border border-white/[0.08] text-sm font-mono text-[#f5f5f7] focus:outline-none focus:border-white/30"
-                >
-                  {activeDomains.length === 0 ? (
-                    <option value="">{domainsLoading ? 'Memuat domain…' : '—'}</option>
-                  ) : (
-                    activeDomains.map((d) => (
-                      <option key={d.id} value={d.domain}>
-                        @{d.domain}
-                      </option>
-                    ))
-                  )}
-                </select>
-                {domainsError && (
-                  <p className="text-[11px] text-[#ed7474]" role="alert">
-                    {domainsError}
-                  </p>
-                )}
-              </div>
-            </>
-          ) : (
-            <div className="space-y-1.5">
-              <label htmlFor="login-address" className="text-xs font-medium text-[#d7d7dc]">
-                {t.activeAddressLabel}
-              </label>
-              <input
-                id="login-address"
-                type="email"
-                value={loginAddress}
-                onChange={(e) => setLoginAddress(e.target.value)}
-                placeholder="nama@domain.com"
-                autoComplete="email"
-                className="w-full min-h-[44px] px-3.5 rounded-xl bg-[#1b1b1f] border border-white/[0.08] text-sm font-mono text-[#f5f5f7] placeholder:text-[#92929b] focus:outline-none focus:border-white/30"
-              />
-            </div>
-          )}
+              </motion.div>
+            ) : (
+              <motion.div
+                key="mode-login"
+                initial={{ opacity: 0, x: 10 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -10 }}
+                transition={{ duration: 0.2, ease: EASE_OUT_EXPO }}
+                className="space-y-1.5"
+              >
+                <label htmlFor="login-address" className="text-xs font-medium text-[#d7d7dc]">
+                  {t.activeAddressLabel}
+                </label>
+                <input
+                  id="login-address"
+                  type="email"
+                  value={loginAddress}
+                  onChange={(e) => setLoginAddress(e.target.value)}
+                  placeholder="nama@domain.com"
+                  autoComplete="email"
+                  className="w-full min-h-[44px] px-3.5 rounded-xl bg-[#1b1b1f] border border-white/[0.08] text-sm font-mono text-[#f5f5f7] placeholder:text-[#92929b] transition-colors focus:outline-none focus:border-white/30"
+                />
+              </motion.div>
+            )}
+          </AnimatePresence>
 
           {/* Password Field */}
           <div className="space-y-1.5">
@@ -308,7 +358,7 @@ export function CreateMailboxSheet({
               <button
                 type="button"
                 onClick={() => setShowPassword((prev) => !prev)}
-                className="inline-flex items-center gap-1 text-xs text-[#92929b] hover:text-[#f5f5f7]"
+                className="inline-flex items-center gap-1 text-xs text-[#92929b] hover:text-[#f5f5f7] transition-colors cursor-pointer"
               >
                 {showPassword ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
                 <span>{showPassword ? t.hidePassword : t.showPassword}</span>
@@ -320,42 +370,86 @@ export function CreateMailboxSheet({
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               autoComplete="new-password"
-              className="w-full min-h-[44px] px-3.5 rounded-xl bg-[#1b1b1f] border border-white/[0.08] text-sm font-mono text-[#f5f5f7] focus:outline-none focus:border-white/30"
+              className="w-full min-h-[44px] px-3.5 rounded-xl bg-[#1b1b1f] border border-white/[0.08] text-sm font-mono text-[#f5f5f7] transition-colors focus:outline-none focus:border-white/30"
             />
             <p className="text-[11px] text-[#92929b]">{t.passwordHint}</p>
           </div>
 
           {/* Preview Box */}
-          {mode === 'create' && fullAddress && (
-            <div className="p-3.5 rounded-2xl bg-[#121214] border border-white/[0.07] flex items-center justify-between gap-2">
-              <div className="min-w-0">
-                <div className="text-[11px] text-[#92929b]">{t.activeAddressLabel}</div>
-                <div className="text-xs font-mono text-[#f5f5f7] truncate mt-0.5">{fullAddress}</div>
-              </div>
-              <button
-                type="button"
-                onClick={handleCopyCredentials}
-                className="min-h-[34px] px-3 rounded-full bg-[#19191d] border border-white/10 text-xs text-[#f5f5f7] inline-flex items-center gap-1.5 shrink-0"
+          <AnimatePresence initial={false}>
+            {mode === 'create' && fullAddress && (
+              <motion.div
+                key="address-preview"
+                initial={{ opacity: 0, y: 6, scale: 0.985 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -4, scale: 0.985 }}
+                transition={{ duration: 0.2, ease: EASE_OUT_EXPO }}
+                className="p-3.5 rounded-2xl bg-[#121214] border border-white/[0.07] flex items-center justify-between gap-2"
               >
-                {copiedCreds ? <Check className="w-3.5 h-3.5 text-[#55c99a]" /> : <Copy className="w-3.5 h-3.5" />}
-                <span>{copiedCreds ? t.copied : t.copyCredentials}</span>
-              </button>
-            </div>
-          )}
+                <div className="min-w-0">
+                  <div className="text-[11px] text-[#92929b]">{t.activeAddressLabel}</div>
+                  <div className="text-xs font-mono text-[#f5f5f7] truncate mt-0.5">{fullAddress}</div>
+                </div>
+                <motion.button
+                  type="button"
+                  whileTap={{ scale: 0.95 }}
+                  onClick={handleCopyCredentials}
+                  className="min-h-[34px] px-3 rounded-full bg-[#19191d] hover:bg-[#232329] border border-white/10 text-xs text-[#f5f5f7] inline-flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer"
+                >
+                  <AnimatePresence mode="wait" initial={false}>
+                    {copiedCreds ? (
+                      <motion.span
+                        key="check"
+                        initial={{ scale: 0.5, opacity: 0 }}
+                        animate={{ scale: 1, opacity: 1 }}
+                        exit={{ scale: 0.5, opacity: 0 }}
+                        transition={SPRING_SNAPPY}
+                        className="inline-flex"
+                      >
+                        <Check className="w-3.5 h-3.5 text-[#55c99a]" />
+                      </motion.span>
+                    ) : (
+                      <motion.span
+                        key="copy"
+                        initial={{ scale: 0.7, opacity: 0 }}
+                        animate={{ scale: 1, opacity: 1 }}
+                        exit={{ scale: 0.7, opacity: 0 }}
+                        transition={{ duration: 0.14 }}
+                        className="inline-flex"
+                      >
+                        <Copy className="w-3.5 h-3.5" />
+                      </motion.span>
+                    )}
+                  </AnimatePresence>
+                  <span>{copiedCreds ? t.copied : t.copyCredentials}</span>
+                </motion.button>
+              </motion.div>
+            )}
+          </AnimatePresence>
 
-          {errorMsg && (
-            <div
-              role="alert"
-              className="p-3 rounded-xl bg-[#ed7474]/10 border border-[#ed7474]/25 text-xs text-[#ed7474]"
-            >
-              {errorMsg}
-            </div>
-          )}
+          <AnimatePresence initial={false}>
+            {errorMsg && (
+              <motion.div
+                key="create-error"
+                role="alert"
+                initial={{ opacity: 0, y: -6, scale: 0.985 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -4, scale: 0.985 }}
+                transition={{ duration: 0.2, ease: EASE_OUT_EXPO }}
+                className="p-3 rounded-xl bg-[#ed7474]/10 border border-[#ed7474]/25 text-xs text-[#ed7474]"
+              >
+                {errorMsg}
+              </motion.div>
+            )}
+          </AnimatePresence>
 
-          <button
+          <motion.button
             type="submit"
             disabled={submitting}
-            className="w-full min-h-[48px] rounded-full bg-[#f5f5f7] text-[#080809] text-sm font-semibold hover:bg-white transition-colors disabled:opacity-50"
+            whileHover={{ scale: 1.01 }}
+            whileTap={{ scale: 0.985 }}
+            transition={SPRING_SNAPPY}
+            className="btn-sheen w-full min-h-[48px] rounded-full bg-[#f5f5f7] text-[#080809] text-sm font-semibold hover:bg-white transition-colors disabled:opacity-50 cursor-pointer"
           >
             {submitting
               ? mode === 'create'
@@ -366,7 +460,7 @@ export function CreateMailboxSheet({
                 : mode === 'create'
                   ? t.createAndOpen
                   : t.loginAndOpen}
-          </button>
+          </motion.button>
         </form>
       </div>
     </BottomSheet>

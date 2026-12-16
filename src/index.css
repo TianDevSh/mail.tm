@@ -70,11 +70,139 @@
   background: rgba(255, 255, 255, 0.24);
 }
 
+/* Refined dark-surface specular spotlight (updated via CSS vars, zero React re-renders) */
+.spotlight-card {
+  position: relative;
+  overflow: hidden;
+  transition: border-color 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.spotlight-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  opacity: 0;
+  background: radial-gradient(
+    280px circle at var(--spot-x, 50%) var(--spot-y, 0%),
+    rgba(255, 255, 255, 0.065),
+    transparent 68%
+  );
+  transition: opacity 280ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.spotlight-card:hover {
+  border-color: rgba(255, 255, 255, 0.13);
+}
+
+.spotlight-card:hover::before {
+  opacity: 1;
+}
+
+/* Sleek diagonal sheen sweep for primary bright pill CTAs */
+.btn-sheen {
+  position: relative;
+  overflow: hidden;
+}
+
+.btn-sheen::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    110deg,
+    transparent 28%,
+    rgba(255, 255, 255, 0.65) 50%,
+    transparent 72%
+  );
+  transform: translateX(-130%);
+  transition: transform 620ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.btn-sheen:hover::after {
+  transform: translateX(130%);
+}
+
+/* Smooth GPU-composited skeleton shimmer */
+@keyframes kilat-shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.skeleton-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+
+.skeleton-shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.08) 50%,
+    transparent 100%
+  );
+  animation: kilat-shimmer 1.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+/* Ultra-subtle monochrome ambient glow at top of obsidian viewport */
+@keyframes kilat-ambient-drift {
+  0%, 100% {
+    transform: translate3d(-50%, 0, 0) scale(1);
+    opacity: 0.7;
+  }
+  50% {
+    transform: translate3d(-46%, 10px, 0) scale(1.06);
+    opacity: 1;
+  }
+}
+
+.ambient-top-glow {
+  background: radial-gradient(
+    ellipse 60% 100% at 50% 0%,
+    rgba(245, 245, 247, 0.055) 0%,
+    rgba(215, 215, 220, 0.018) 45%,
+    transparent 75%
+  );
+  animation: kilat-ambient-drift 14s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+/* Subtle live sonar pulse strictly for active Mercure SSE connection */
+@keyframes kilat-sonar {
+  0% {
+    transform: scale(0.8);
+    opacity: 0.65;
+  }
+  100% {
+    transform: scale(2.1);
+    opacity: 0;
+  }
+}
+
+.live-sonar-ring {
+  animation: kilat-sonar 2.2s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+
+  .btn-sheen::after,
+  .spotlight-card::before {
+    display: none;
   }
 }
